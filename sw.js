@@ -1,4 +1,4 @@
-const CACHE = 'cosmic-cadet-v1';
+const CACHE = 'cosmic-cadet-v2';
 const ASSETS = ['./index.html','./game.js','./manifest.json','./icon.svg'];
 
 self.addEventListener('install', e=>{
@@ -11,15 +11,15 @@ self.addEventListener('activate', e=>{
   );
   self.clients.claim();
 });
+
+// Network-first: always try the latest file from the server first.
+// Falls back to the cached copy only if the network request fails (offline).
 self.addEventListener('fetch', e=>{
   if(e.request.method!=='GET') return;
   e.respondWith(
-    caches.match(e.request).then(cached=>{
-      const fetchPromise = fetch(e.request).then(res=>{
-        caches.open(CACHE).then(c=>c.put(e.request, res.clone()));
-        return res;
-      }).catch(()=>cached);
-      return cached || fetchPromise;
-    })
+    fetch(e.request).then(res=>{
+      caches.open(CACHE).then(c=>c.put(e.request, res.clone()));
+      return res;
+    }).catch(()=>caches.match(e.request))
   );
-});
+});;
