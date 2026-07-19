@@ -88,7 +88,7 @@ function dist2D(a,b){ const dx=a.x-b.x, dz=a.z-b.z; return Math.sqrt(dx*dx+dz*dz
    PLAYER
    ================================================================ */
 const player = {
-  x:0, y:0, z:5, vy:0, yaw:0, pitch:0,
+  x:0, y:0, z:5, vy:0, yaw:Math.PI, pitch:0,
   grounded:false, radius:0.4, eyeHeight:1.6,
 };
 const state = {
@@ -542,7 +542,7 @@ function goToMoonBase(){
   activeGroup = scene2;
   state.scene = 'moon';
   state.gravity = 3.7;
-  player.x=0; player.z=5; player.y=0; player.vy=0;
+  player.x=0; player.z=5; player.y=0; player.vy=0; player.yaw=Math.PI; player.pitch=0;
   SFX.levelup();
   showBanner('🌕 Welcome to Moon Base! Gravity is much lower here.');
   updateHud();
@@ -563,7 +563,7 @@ function resetGame(fromVictory){
   l2.triggers=[]; l2.walls=[]; l2.platforms=[{minX:-15,maxX:15,minZ:-15,maxZ:15,topY:0}];
   buildGreenIsland(); buildMoonBase();
   world.add(scene1); activeGroup=scene1;
-  player.x=0; player.y=0; player.z=5; player.yaw=0; player.pitch=0; player.vy=0;
+  player.x=0; player.y=0; player.z=5; player.yaw=Math.PI; player.pitch=0; player.vy=0;
   updateHud();
   showBanner('New mission started — good luck, Cadet!');
 }
