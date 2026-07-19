@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#3a1f6e"/>
+      <stop offset="100%" stop-color="#1b1464"/>
+    </radialGradient>
+  </defs>
+  <rect width="200" height="200" rx="40" fill="url(#bg)"/>
+  <!-- cape swoosh -->
+  <path d="M40 150 C 60 100, 60 60, 100 40 C 140 60, 140 100, 160 150 C 130 135, 70 135, 40 150 Z" fill="#e0264b"/>
+  <!-- badge circle -->
+  <circle cx="100" cy="95" r="42" fill="#ffc93c" stroke="#fff" stroke-width="6"/>
+  <!-- star -->
+  <path d="M100 68 L108 88 L130 88 L112 101 L119 122 L100 109 L81 122 L88 101 L70 88 L92 88 Z" fill="#1b1464"/>
+  <!-- bow accent -->
+  <path d="M60 155 C70 145, 85 145, 90 155 C85 150, 75 150, 70 158 Z" fill="#ff8fc7"/>
+  <path d="M140 155 C130 145, 115 145, 110 155 C115 150, 125 150, 130 158 Z" fill="#ff8fc7"/>
+  <circle cx="100" cy="156" r="6" fill="#ff8fc7"/>
+</svg>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cosmic Cadet</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b1464">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root{
+    --crimson:#e0264b;
+    --royal:#1b1464;
+    --gold:#ffc93c;
+    --bubblegum:#ff8fc7;
+    --cream:#fff6e9;
+    --ink:#241a3d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;
+    font-family:'Baloo 2','Trebuchet MS',sans-serif;}
+  #c{position:fixed;inset:0;display:block;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;}
+  .badge{
+    position:absolute;top:14px;background:var(--cream);border:4px solid var(--royal);
+    border-radius:20px;padding:8px 16px;font-weight:800;color:var(--royal);
+    box-shadow:0 4px 0 rgba(0,0,0,.25);font-size:15px;display:flex;align-items:center;gap:8px;
+  }
+  #starBadge{left:14px;}
+  #fuelBadge{right:14px;width:160px;flex-direction:column;align-items:flex-start;}
+  #fuelBar{width:100%;height:12px;background:#e6e6e6;border-radius:8px;overflow:hidden;border:2px solid var(--royal);}
+  #fuelFill{height:100%;width:0%;background:linear-gradient(90deg,var(--crimson),var(--gold));transition:width .15s;}
+  #compass{
+    position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    width:38px;height:38px;background:var(--gold);border:3px solid var(--royal);border-radius:50%;
+    display:none;align-items:center;justify-content:center;font-size:18px;
+  }
+  #compass span{display:inline-block;transition:transform .2s;}
+  #banner{
+    position:absolute;top:70px;left:50%;transform:translateX(-50%) translateY(-20px);
+    background:var(--crimson);color:#fff;font-weight:800;padding:10px 22px;border-radius:16px;
+    border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.3);opacity:0;transition:all .3s;
+    max-width:80vw;text-align:center;font-size:15px;
+  }
+  #banner.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ---------- Touch controls ---------- */
+  #joyZone{position:fixed;left:0;bottom:0;width:45vw;height:55vh;pointer-events:auto;z-index:20;}
+  #lookZone{position:fixed;right:0;bottom:0;width:55vw;height:100vh;pointer-events:auto;z-index:15;}
+  #joyBase{
+    position:absolute;width:110px;height:110px;border-radius:50%;
+    background:rgba(255,255,255,.15);border:3px solid rgba(255,255,255,.6);
+    display:none;
+  }
+  #joyStick{
+    position:absolute;width:50px;height:50px;border-radius:50%;
+    background:var(--bubblegum);border:3px solid #fff;
+  }
+  .actionBtn{
+    position:fixed;pointer-events:auto;z-index:25;border-radius:50%;border:4px solid #fff;
+    font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 5px 0 rgba(0,0,0,.35);font-size:13px;text-align:center;
+    -webkit-user-select:none;
+  }
+  #jumpBtn{right:26px;bottom:34px;width:84px;height:84px;background:var(--royal);font-size:14px;}
+  #jumpBtn.flying{background:var(--crimson);}
+  #interactBtn{right:120px;bottom:66px;width:66px;height:66px;background:var(--gold);color:var(--royal);display:none;}
+
+  /* ---------- Modals ---------- */
+  .modal{
+    position:fixed;inset:0;background:rgba(20,10,40,.65);display:none;align-items:center;justify-content:center;
+    z-index:100;pointer-events:auto;
+  }
+  .modal.show{display:flex;}
+  .card{
+    background:var(--cream);border:5px solid var(--royal);border-radius:24px;padding:24px 22px;
+    max-width:88vw;width:380px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.3);
+  }
+  .card h2{margin:0 0 10px;color:var(--royal);font-size:19px;}
+  .card p{color:var(--ink);font-size:15px;line-height:1.4;margin:0 0 16px;}
+  .card input{
+    width:100%;padding:12px;border-radius:12px;border:3px solid var(--royal);font-size:20px;
+    text-align:center;margin-bottom:12px;font-weight:800;
+  }
+  .choiceBtn, .card button{
+    display:block;width:100%;padding:12px;margin-top:10px;border-radius:14px;border:3px solid var(--royal);
+    background:var(--gold);color:var(--royal);font-weight:800;font-size:15px;box-shadow:0 4px 0 rgba(0,0,0,.25);
+  }
+  .choiceBtn:active, .card button:active{transform:translateY(3px);box-shadow:none;}
+  .choiceBtn.b, #victoryCard button.keep{background:var(--crimson);color:#fff;}
+  #feedback{font-weight:700;color:var(--crimson);min-height:18px;font-size:14px;margin-top:-6px;margin-bottom:10px;}
+
+  /* start / loading */
+  #startScreen{position:fixed;inset:0;background:linear-gradient(180deg,#1b1464,#3a1f6e 60%,#e0264b);
+    z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px;}
+  #startScreen h1{font-size:34px;margin:0;color:var(--gold);text-shadow:0 3px 0 var(--crimson);}
+  #startScreen p{max-width:320px;font-size:15px;opacity:.9;}
+  #startScreen button{margin-top:18px;padding:16px 40px;font-size:18px;font-weight:800;border-radius:18px;
+    border:4px solid #fff;background:var(--crimson);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.35);}
+  .star-decor{font-size:40px;margin-bottom:6px;}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="startScreen">
+  <div class="star-decor">🌟</div>
+  <h1>COSMIC CADET</h1>
+  <p>Solve the launch puzzle on Green Island, then blast off to the Moon Base to clean up, help a friend, and answer the Honesty Stars honestly. Good choices = better jetpack power!</p>
+  <button id="startBtn">START MISSION</button>
+</div>
+
+<div id="hud">
+  <div id="starBadge" class="badge">⭐ <span id="starCount">0</span>/3</div>
+  <div id="fuelBadge" class="badge"><span>JETPACK FUEL</span><div id="fuelBar"><div id="fuelFill"></div></div></div>
+  <div id="compass"><span id="compassArrow">⬆️</span></div>
+  <div id="banner"></div>
+</div>
+
+<div id="joyZone"><div id="joyBase"><div id="joyStick"></div></div></div>
+<div id="lookZone"></div>
+<div id="jumpBtn" class="actionBtn">JUMP</div>
+<div id="interactBtn" class="actionBtn">USE</div>
+
+<div class="modal" id="scaleModal">
+  <div class="card">
+    <h2>🧮 Solar Weight Scale</h2>
+    <p>Your Earth spacesuit weighs 100 lbs. The Moon's gravity is about 1/6th of Earth's. Roughly how much would it weigh on the Moon?</p>
+    <input id="scaleInput" type="number" inputmode="numeric" placeholder="lbs">
+    <div id="feedback"></div>
+    <button id="scaleSubmit">CHECK ANSWER</button>
+  </div>
+</div>
+
+<div class="modal" id="honestyModal">
+  <div class="card">
+    <h2>⭐ Honesty Star</h2>
+    <p>You accidentally broke a friend's toy, and nobody saw. What do you do?</p>
+    <button class="choiceBtn a" id="honestyA">Walk away and say nothing</button>
+    <button class="choiceBtn b" id="honestyB">Tell the truth and help fix it</button>
+  </div>
+</div>
+
+<div class="modal" id="roverModal">
+  <div class="card">
+    <h2>🤖 Stranded Rover</h2>
+    <p>A little rover is stuck and low on power. You have jetpack fuel to spare. What do you do?</p>
+    <button class="choiceBtn a" id="roverA">Give 20 fuel to help the Rover</button>
+    <button class="choiceBtn b" id="roverB">Keep your fuel and leave</button>
+  </div>
+</div>
+
+<div class="modal" id="victoryModal">
+  <div class="card" id="victoryCard">
+    <h2>🏆 MISSION ACCOMPLISHED, SPACE CADET!</h2>
+    <p>You kept the Moon clean, helped a friend, and unlocked <b>Infinite Jetpack Fuel</b>!</p>
+    <button id="playAgainBtn">PLAY AGAIN</button>
+    <button class="keep" id="keepFlyingBtn">KEEP FLYING</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

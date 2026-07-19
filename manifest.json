@@ -1,0 +1,13 @@
+{
+  "name": "Cosmic Cadet",
+  "short_name": "CosmicCadet",
+  "description": "A safe, single-player 3D space adventure about honesty, kindness, and cleaning up the Moon.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1b1464",
+  "theme_color": "#1b1464",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
