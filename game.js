@@ -773,7 +773,7 @@ function checkTriggers(){
    ================================================================ */
 document.getElementById('startBtn').addEventListener('click', async ()=>{
   document.getElementById('startScreen').style.display='none';
-  try{ await canvas.requestFullscreen?.(); }catch(e){}
+  try{ await document.documentElement.requestFullscreen?.(); }catch(e){}
   try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
 });
 
