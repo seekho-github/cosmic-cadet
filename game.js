@@ -153,7 +153,7 @@ lookZone.addEventListener('touchmove', e=>{
       const dx=t.clientX-lookLast.x, dy=t.clientY-lookLast.y;
       lookLast={x:t.clientX,y:t.clientY};
       player.yaw -= dx*0.0032;
-      player.pitch = Math.max(-1.1,Math.min(1.1, player.pitch - dy*0.0032));
+      player.pitch = Math.max(-0.6,Math.min(0.6, player.pitch - dy*0.0032));
     }
   }
   e.preventDefault();
@@ -168,7 +168,7 @@ addEventListener('mousemove', e=>{
     const dx=e.clientX-lookLast.x, dy=e.clientY-lookLast.y;
     lookLast={x:e.clientX,y:e.clientY};
     player.yaw -= dx*0.0032;
-    player.pitch = Math.max(-1.1,Math.min(1.1, player.pitch - dy*0.0032));
+    player.pitch = Math.max(-0.6,Math.min(0.6, player.pitch - dy*0.0032));
   }
 });
 addEventListener('mouseup', ()=>dragLook=false);
@@ -194,7 +194,10 @@ function kb(){ if(joyTouchId!==null||mouseDown) return;
   input.moveX=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   input.moveY=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0); }
 addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; keys[e.code]=true;
-  if(e.code==='Space'){ setJump(true); e.preventDefault(); } if(e.code==='KeyE') interactPressed=true; kb(); });
+  if(e.code==='Space'){ setJump(true); e.preventDefault(); } if(e.code==='KeyE') interactPressed=true; if(e.code==='KeyR') player.pitch=0; kb(); });
+// If the mouse button was released outside the window (or focus was lost) the game never hears 'mouseup' - recover.
+addEventListener('mousemove',e=>{ if(!(e.buttons&1)){ if(mouseDown){ mouseDown=false; joyEnd(); } dragLook=false; if(!keys.Space) setJump(false); } });
+addEventListener('blur',()=>{ mouseDown=false; dragLook=false; joyEnd(); setJump(false); for(const k in keys) keys[k]=false; });
 addEventListener('keyup',e=>{ keys[e.code]=false; if(e.code==='Space') setJump(false); kb(); });
 
 /* ---------- Banner ---------- */
@@ -453,7 +456,7 @@ function askQuiz(title,item,onRight){
     b.onclick=()=>{
       if(o.ok){ SFX.correct(); quizFb.style.color='#1b8a3a'; quizFb.textContent='Correct! 🎉';
         [...quizOpts.children].forEach(x=>x.disabled=true);
-        setTimeout(()=>{ closeModal(quizModal); onRight(); },700); }
+        setTimeout(()=>{ closeModal(quizModal); player.pitch=0; onRight(); },700); }
       else { SFX.wrong(); b.disabled=true; b.style.opacity=.4; quizFb.style.color='#e0264b'; quizFb.textContent='Not quite. Try again!'; showHint(); }
     };
     quizOpts.appendChild(b);
@@ -461,7 +464,7 @@ function askQuiz(title,item,onRight){
   openModal(quizModal);
 }
 document.getElementById('hintBtn').onclick=showHint;
-document.getElementById('laterBtn').onclick=()=>closeModal(quizModal);
+document.getElementById('laterBtn').onclick=()=>{ closeModal(quizModal); player.pitch=0; };
 
 document.getElementById('roverA').addEventListener('click', ()=>{
   closeModal(roverModal);
@@ -696,6 +699,7 @@ function now(){ return performance.now(); }
 const compassEl = document.getElementById('compass');
 const compassArrow = document.getElementById('compassArrow');
 function currentObjective(){
+  if(state.scene==='green') return state.scalePadDone ? {x:3,z:3} : {x:0,z:-3};   // Level 1: yellow pad, then the gold coin
   if(state.scene==='x'){ const t=lx.triggers.find(t=>t.type==='gstar'&&!t.done); return t?{x:t.x,z:t.z}:null; }
   if(state.scene!=='moon') return null;
   if(!state.hasJetpack) return {x:0,z:0};
