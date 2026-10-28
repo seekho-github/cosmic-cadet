@@ -18,6 +18,8 @@
     --cream:#fff6e9;
     --ink:#241a3d;
   }
+  input,textarea{user-select:text;-webkit-user-select:text;}
+  #joyZone,#lookZone,.actionBtn{touch-action:none;}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;
     font-family:'Baloo 2','Trebuchet MS',sans-serif;}
@@ -111,7 +113,7 @@
 <div id="startScreen">
   <div class="star-decor">🌟</div>
   <h1>COSMIC CADET</h1>
-  <p>Solve the launch puzzle on Green Island, then blast off to the Moon Base to clean up, help a friend, and answer the Honesty Stars honestly. Good choices = better jetpack power!</p>
+  <p>Solve the launch puzzle on Green Island, then blast off to the Moon Base to clean up, help a friend, and answer the Honesty Stars honestly. Good choices = better jetpack power! (Desktop: WASD / arrows, Space = fly, E = pick up.)</p>
   <button id="startBtn">START MISSION</button>
 </div>
 
@@ -127,22 +129,15 @@
 <div id="jumpBtn" class="actionBtn">JUMP</div>
 <div id="interactBtn" class="actionBtn">USE</div>
 
-<div class="modal" id="scaleModal">
+<div class="modal" id="quizModal">
   <div class="card">
-    <h2>🧮 Solar Weight Scale</h2>
-    <p>Your Earth spacesuit weighs 100 lbs. The Moon's gravity is about 1/6th of Earth's. Roughly how much would it weigh on the Moon?</p>
-    <input id="scaleInput" type="number" inputmode="numeric" placeholder="lbs">
+    <h2 id="quizTitle"></h2>
+    <p id="quizQ"></p>
+    <div id="quizOpts"></div>
     <div id="feedback"></div>
-    <button id="scaleSubmit">CHECK ANSWER</button>
-  </div>
-</div>
-
-<div class="modal" id="honestyModal">
-  <div class="card">
-    <h2>⭐ Honesty Star</h2>
-    <p>You accidentally broke a friend's toy, and nobody saw. What do you do?</p>
-    <button class="choiceBtn a" id="honestyA">Walk away and say nothing</button>
-    <button class="choiceBtn b" id="honestyB">Tell the truth and help fix it</button>
+    <div id="quizHint" style="color:#6a4c00;font-weight:700;font-size:14px;min-height:18px;margin:6px 0 4px"></div>
+    <button id="hintBtn">💡 HINT</button>
+    <button id="laterBtn" style="background:#ddd">NOT NOW</button>
   </div>
 </div>
 
@@ -157,14 +152,16 @@
 
 <div class="modal" id="victoryModal">
   <div class="card" id="victoryCard">
-    <h2>🏆 MISSION ACCOMPLISHED, SPACE CADET!</h2>
-    <p>You kept the Moon clean, helped a friend, and unlocked <b>Infinite Jetpack Fuel</b>!</p>
+    <h2 id="vTitle"></h2>
+    <p id="vText"></p>
+    <button id="nextBtn" style="display:none">NEXT LEVEL ➜</button>
     <button id="playAgainBtn">PLAY AGAIN</button>
     <button class="keep" id="keepFlyingBtn">KEEP FLYING</button>
   </div>
 </div>
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script src="levels.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
