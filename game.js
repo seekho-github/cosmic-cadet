@@ -830,6 +830,9 @@ document.getElementById('startBtn').addEventListener('click', async ()=>{
   document.getElementById('startScreen').style.display='none';
   try{ await document.documentElement.requestFullscreen?.(); }catch(e){}
   try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+  // Testing shortcut: open the game with ?level=2 (Moon) up to ?level=6 (Space Station) to jump straight there.
+  const lv = parseInt(new URLSearchParams(location.search).get('level'),10);
+  if(lv===2) goToMoonBase(); else if(lv>=3 && lv<=2+LEVELS.length) loadExtra(lv-3);
 });
 
 buildGreenIsland();
