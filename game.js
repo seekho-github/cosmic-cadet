@@ -55,6 +55,48 @@ const SFX = {
   banner: ()=>beep([600],0.08,'sine'),
 };
 
+/* ---------- View mode + astronaut skins ---------- */
+const SKINS=[
+  {name:'Classic White',suit:0xf2f2f7,visor:0x2a6fdb,accent:0xe0264b},
+  {name:'Mission Orange',suit:0xff8a1f,visor:0x1b1464,accent:0xffffff},
+  {name:'Blue Comet',suit:0x2f6bff,visor:0xffd93b,accent:0xffffff},
+  {name:'Pink Nebula',suit:0xff7ac8,visor:0x5b2a86,accent:0xfff2a8},
+  {name:'Green Ranger',suit:0x2fbf71,visor:0x0b3d2e,accent:0xffd93b},
+  {name:'Golden Star',suit:0xffd23f,visor:0xe0264b,accent:0x1b1464}];
+let view3p=false, skinIdx=0, avatar=null, avatarFace=Math.PI, walkPhase=0;
+try{ view3p=localStorage.getItem('cc_view')==='3'; skinIdx=Math.min(SKINS.length-1,+localStorage.getItem('cc_skin')||0); }catch(e){}
+function saveView(){ try{ localStorage.setItem('cc_view',view3p?'3':'1'); localStorage.setItem('cc_skin',skinIdx); }catch(e){} }
+function buildAvatar(){
+  if(avatar) world.remove(avatar);
+  const s=SKINS[skinIdx], g=new THREE.Group(), M=c=>new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:0.4});
+  const add=(geo,mat,x,y,z)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); g.add(m); return m; };
+  add(new THREE.BoxGeometry(0.7,0.85,0.45),M(s.suit),0,1.05,0);
+  add(new THREE.SphereGeometry(0.4,18,14),M(s.suit),0,1.8,0);
+  const v=add(new THREE.SphereGeometry(0.3,16,12),new THREE.MeshLambertMaterial({color:s.visor,emissive:s.visor,emissiveIntensity:0.35}),0,1.82,0.27); v.scale.set(1,0.75,0.6);
+  add(new THREE.BoxGeometry(0.5,0.7,0.28),M(s.accent),0,1.1,-0.36);
+  add(new THREE.BoxGeometry(0.74,0.12,0.49),M(s.accent),0,0.68,0);
+  const flame=add(new THREE.ConeGeometry(0.16,0.6,10),new THREE.MeshBasicMaterial({color:0xffa31a}),0,0.5,-0.36); flame.rotation.x=Math.PI; flame.visible=false;
+  const limb=(w,h,x,y)=>{ const p=new THREE.Group(); const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),M(s.suit)); m.position.y=-h/2; p.add(m); p.position.set(x,y,0); g.add(p); return p; };
+  g.userData={flame,armL:limb(0.22,0.7,-0.46,1.4),armR:limb(0.22,0.7,0.46,1.4),legL:limb(0.28,0.72,-0.18,0.72),legR:limb(0.28,0.72,0.18,0.72)};
+  g.scale.setScalar(0.8); g.visible=view3p; world.add(g); avatar=g;
+}
+function updateAvatar(dt){
+  if(!avatar) return; avatar.visible=view3p; if(!view3p) return;
+  avatar.position.set(player.x,player.y,player.z);
+  const sp=Math.hypot(player.vx,player.vz);
+  if(sp>0.4){ let d=Math.atan2(player.vx,player.vz)-avatarFace; d=Math.atan2(Math.sin(d),Math.cos(d)); avatarFace+=d*Math.min(1,dt*10); }
+  avatar.rotation.y=avatarFace;
+  walkPhase+=sp*dt*2.2; const u=avatar.userData, air=!player.grounded;
+  const sw=air?0.6:Math.sin(walkPhase*3)*Math.min(1,sp/3)*0.8;
+  u.armL.rotation.x=sw; u.armR.rotation.x=-sw; u.legL.rotation.x=-sw; u.legR.rotation.x=sw;
+  const fl=state.scene!=='green'&&state.hasJetpack&&input.jumpHeld&&state.jetpackFuel>0;
+  u.flame.visible=fl; if(fl) u.flame.scale.y=0.8+Math.random()*0.5;
+}
+function setView(v3){ view3p=v3; saveView(); document.getElementById('skinBtn').style.display=(v3&&started)?'block':'none';
+  document.getElementById('viewBtn').textContent=v3?'👁 FIRST PERSON':'🧑‍🚀 THIRD PERSON'; if(avatar) avatar.visible=v3; }
+function setSkin(i){ skinIdx=((i%SKINS.length)+SKINS.length)%SKINS.length; saveView(); buildAvatar();
+  [...document.querySelectorAll('.skinChip')].forEach((c,k)=>c.classList.toggle('on',k===skinIdx)); }
+
 /* ---------- Helpers ---------- */
 function box(w,h,d,color,x,y,z,opts={}){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color, ...opts}));
@@ -96,7 +138,7 @@ const state = {
   scene:'green', gravity:9.8, jetpackFuel:0, hasJetpack:false, jetpackPower:1.0,
   fuelDrain:15, carryingTrash:null, roverHelping:false, roverChosen:false,
   starsCollected:0, star1Done:false, star2Done:false, star3Done:false,
-  scalePadDone:false, flying:false, victoryShown:false, level:-1, lvlDone:false, sorted:0,
+  scalePadDone:false, flying:false, victoryShown:false, level:-1, lvlDone:false, sorted:0, recycled:0, heat:0, friendMet:false,
 };
 
 /* ---------- Touch / mouse input ---------- */
@@ -194,7 +236,7 @@ function kb(){ if(joyTouchId!==null||mouseDown) return;
   input.moveX=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   input.moveY=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0); }
 addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; keys[e.code]=true;
-  if(e.code==='Space'){ setJump(true); e.preventDefault(); } if(e.code==='KeyE') interactPressed=true; if(e.code==='KeyR') player.pitch=0; kb(); });
+  if(e.code==='Space'){ setJump(true); e.preventDefault(); } if(e.code==='KeyE') interactPressed=true; if(e.code==='KeyR') player.pitch=0; if(e.code==='KeyV') setView(!view3p); kb(); });
 // If the mouse button was released outside the window (or focus was lost) the game never hears 'mouseup' - recover.
 addEventListener('mousemove',e=>{ if(!(e.buttons&1)){ if(mouseDown){ mouseDown=false; joyEnd(); } dragLook=false; if(!keys.Space) setJump(false); } });
 addEventListener('blur',()=>{ mouseDown=false; dragLook=false; joyEnd(); setJump(false); for(const k in keys) keys[k]=false; });
@@ -217,9 +259,12 @@ const fuelFillEl = document.getElementById('fuelFill');
 const fuelBadge = document.getElementById('fuelBadge');
 function updateHud(){
   starCountEl.textContent = state.starsCollected;
+  const need=(state.scene==='x'&&curDef)?(curDef.need!==undefined?curDef.need:curDef.stars.length):3;
+  document.getElementById('starMax').textContent=need;
+  document.getElementById('heatBadge').style.display=(state.scene==='x'&&curDef&&curDef.kind==='ice')?'flex':'none';
   fuelFillEl.style.width = Math.max(0,Math.min(100,state.jetpackFuel))+'%';
   fuelBadge.style.display = state.scene!=='green' ? 'flex' : 'none';
-  document.getElementById('starBadge').style.display = state.scene==='green' ? 'none' : 'flex';
+  document.getElementById('starBadge').style.display = (state.scene==='green'||(state.scene==='x'&&curDef&&need===0)) ? 'none' : 'flex';
   jumpBtn.classList.toggle('flying', state.hasJetpack);
   jumpBtn.textContent = state.hasJetpack ? 'FLY' : 'JUMP';
 }
@@ -471,7 +516,7 @@ document.getElementById('roverA').addEventListener('click', ()=>{
   state.jetpackFuel = Math.max(0, state.jetpackFuel-20);
   state.roverHelping = true;
   SFX.recycle();
-  showBanner('Kindness reward: the Rover is your new friend and will follow you! 🤖💛');
+  SFX.sparkle(); showBanner('Ding-ding! 🔔 The Rover chimes happily. It is your new friend and will follow you! 🤖💛');
 });
 document.getElementById('roverB').addEventListener('click', ()=>{
   closeModal(roverModal);
@@ -522,18 +567,27 @@ function updateFireworks(dt){
 /* ================================================================
    Finale
    ================================================================ */
+function moonSummary(){
+  const bits=['told the truth'];
+  if(state.roverHelping) bits.push('shared your fuel with the Rover');
+  if(state.recycled>0) bits.push('recycled '+state.recycled+' piece'+(state.recycled>1?'s':'')+' of space trash');
+  let s='You '+(bits.length>1?bits.slice(0,-1).join(', ')+' and '+bits[bits.length-1]:bits[0])+'!';
+  if(!state.roverHelping) s+=state.roverChosen?' You kept your fuel this time, and the little Rover is still waiting for a friend.':' A little Rover is still waiting in the ditch for a friend.';
+  return s+' Next stop: '+LEVELS[0].name+'!';
+}
 function checkFinale(){
   if(state.starsCollected>=3 && !state.victoryShown){
     state.victoryShown = true; state.jetpackFuel = 100; l2.stage.visible = true;
-    levelEnd('🌕 Moon Base cleared!','You told the truth, helped a friend and flew like a pro. Next stop: '+LEVELS[0].name+'!',true);
+    levelEnd('🌕 Moon Base cleared!',moonSummary(),true);
   }
 }
+function endText(d){ return typeof d.end==='object' ? (state.roverHelping?d.end.rover:d.end.plain) : d.end; }
 function checkLevelDone(){
   const d=curDef; if(state.lvlDone||!d) return;
-  if(state.starsCollected>=3 && state.sorted>=(d.trash?d.trash.length:0)){
+  const need=d.need!==undefined?d.need:d.stars.length;
+  if(state.starsCollected>=need && state.sorted>=(d.trash?d.trash.length:0) && (!d.friend||state.friendMet)){
     state.lvlDone=true; const last=state.level>=LEVELS.length-1;
-    levelEnd(last?'🏆 MISSION ACCOMPLISHED, SPACE CADET!':'🌟 '+d.name+' cleared!',
-      last?'You beat every level and unlocked Infinite Jetpack Fuel!':'Great work! Next stop: '+LEVELS[state.level+1].name+'!', !last);
+    levelEnd(d.endTitle||(last?'🏆 MISSION ACCOMPLISHED!':'🌟 '+d.name+' cleared!'), endText(d), !last);
     if(last){ state.fuelDrain=0; state.jetpackFuel=100; }
   }
 }
@@ -544,16 +598,46 @@ function levelEnd(title,text,hasNext){
   setTimeout(()=>openModal(victoryModal),900);
 }
 
+/* ---------- Story cards ---------- */
+const storyModal=document.getElementById('storyModal'); let storyCb=null;
+function showStory(title,text,btn,cb){
+  document.getElementById('storyTitle').textContent=title; document.getElementById('storyText').textContent=text;
+  document.getElementById('storyBtn').textContent=btn||"LET'S GO ➜"; storyCb=cb||null; openModal(storyModal);
+}
+document.getElementById('storyBtn').addEventListener('click',()=>{ closeModal(storyModal); player.pitch=0; const f=storyCb; storyCb=null; if(f) f(); });
+
 /* ---------- Levels 3+ (data-driven, see levels.js) ---------- */
-const scene3=new THREE.Group(); let curDef=null; const lx={platforms:[],walls:[],triggers:[],void:false};
-const BINC=[0x2196d8,0xffc93c,0x3ee06a], BINN=['blue Paper','yellow Plastic','green Glass'];
+const scene3=new THREE.Group(); let curDef=null; const lx={platforms:[],walls:[],triggers:[],zones:[],aliens:[],void:false,friendMesh:null};
+const BINC=[0x2196d8,0xffc93c,0x3ee06a,0x9aa0a6], BINN=['blue Paper','yellow Plastic','green Glass','Dustbin'];
+const ALIENC=[0x7be07b,0xffa6d5,0xa9a6ff,0xffd36b];
 function lvl(){ return state.scene==='green'?l1: state.scene==='moon'?l2: lx; }
+function inHazard(){ return lx.zones.find(z=>!z.fixed&&dist2D(player,z)<z.r&&player.y<1.2); }
+function gripNow(){ if(state.scene!=='x'||!curDef) return 60; if(curDef.kind==='heat') return inHazard()?curDef.slip:60; return curDef.grip||60; }
+function makeAlien(c){
+  const g=new THREE.Group(), m=new THREE.MeshLambertMaterial({color:c});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.38,14,12),m); body.position.y=0.45; g.add(body);
+  [-0.14,0.14].forEach(x=>{
+    const e=new THREE.Mesh(new THREE.SphereGeometry(0.09,8,8),new THREE.MeshBasicMaterial({color:0xffffff})); e.position.set(x,0.55,0.32); g.add(e);
+    const p=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),new THREE.MeshBasicMaterial({color:0x111111})); p.position.set(x,0.55,0.39); g.add(p); });
+  const a=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.3,6),m); a.position.y=0.95; g.add(a);
+  const t=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8),new THREE.MeshBasicMaterial({color:0xffe14a})); t.position.y=1.12; g.add(t);
+  return g;
+}
+function addBeam(x,y,z){
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,18,10,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.55,fog:false,depthWrite:false,side:THREE.DoubleSide}));
+  beam.position.set(x,y+9,z); scene3.add(beam); return beam;
+}
+function fixZone(i){
+  const z=lx.zones[i]; if(!z||z.fixed) return; z.fixed=true;
+  z.mesh.material.color.set(z.hot?0x8fe3ff:0xf4c98a); z.mesh.material.emissive.set(z.hot?0x3aa8d8:0xd98a3a); z.mesh.material.emissiveIntensity=0.35;
+  showBanner(z.hot?'The ground cools into magic ice! The aliens cheer! 🧊':'The ground warms up! The aliens are cosy! 🔥');
+}
 function loadExtra(i){
   const d=LEVELS[i]; curDef=d; state.level=i; state.scene='x'; state.lvlDone=false; state.sorted=0; state.carryingTrash=null; carryMesh=null; carryC=null;
-  scene3.clear(); lx.platforms=[]; lx.walls=[]; lx.triggers=[]; lx.void=!!d.void;
+  scene3.clear(); lx.platforms=[]; lx.walls=[]; lx.triggers=[]; lx.zones=[]; lx.aliens=[]; lx.friendMesh=null; lx.void=!!d.void;
   world.remove(scene1); world.remove(scene2); world.add(scene3); activeGroup=scene3;
   world.background=new THREE.Color(d.sky); world.fog=d.fog?new THREE.Fog(d.sky,d.fog[0],d.fog[1]):null;
-  Object.assign(state,{gravity:d.g,fuelDrain:d.drain,starsCollected:0,hasJetpack:true,jetpackFuel:100});
+  Object.assign(state,{gravity:d.g,fuelDrain:d.drain,starsCollected:0,hasJetpack:true,jetpackFuel:100,heat:0,friendMet:false});
   scene3.add(new THREE.HemisphereLight(0xffffff,d.ground,1.0));
   const sl=new THREE.DirectionalLight(0xffffff,0.8); sl.position.set(-10,25,10); scene3.add(sl);
   if(d.space){ const p=[]; for(let k=0;k<600;k++) p.push((Math.random()-.5)*300,Math.random()*150-20,(Math.random()-.5)*300);
@@ -562,11 +646,28 @@ function loadExtra(i){
   if(!d.void){ scene3.add(box(S*2,0.4,S*2,d.ground,0,-0.2,0)); const g=new THREE.GridHelper(S*2,S*2,0x888899,0x666677); g.position.y=0.011; scene3.add(g);
     lx.platforms.push({minX:-S,maxX:S,minZ:-S,maxZ:S,topY:0}); }
   d.plats.forEach(([x,z,w,h,c])=>{ const th=d.void?0.4:h; scene3.add(box(w,th,w,c,x,h-th/2,z)); lx.platforms.push({minX:x-w/2,maxX:x+w/2,minZ:z-w/2,maxZ:z+w/2,topY:h}); });
-  d.stars.forEach(([x,z,h],k)=>{ const s=starMesh([0xffd93b,0xff8fc7,0x9dff8f][k%3],x,h+1.1,z); scene3.add(s); lx.triggers.push({mesh:s,x,z,r:1.2,type:'gstar'}); });
+  // hot / cold patches with little aliens waiting beside them
+  const hot=d.kind==='ice';
+  (d.zones||[]).forEach(([x,z,r],k)=>{
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.06,40),new THREE.MeshLambertMaterial({color:hot?0xff5a1f:0xbfe9ff,emissive:hot?0xff3300:0x6fc3ff,emissiveIntensity:hot?0.55:0.25}));
+    m.position.set(x,0.04,z); scene3.add(m);
+    const zone={x,z,r,fixed:false,mesh:m,hot}; lx.zones.push(zone);
+    for(let a=0;a<2;a++){ const ang=a*Math.PI+0.9+k; const al=makeAlien(ALIENC[(k+a)%4]); al.position.set(x+Math.cos(ang)*(r+0.9),0,z+Math.sin(ang)*(r+0.9)); scene3.add(al); lx.aliens.push({m:al,zone,n:k*2+a}); } });
+  // stars (quiz) or magic ice cubes / heaters (quiz)
+  d.stars.forEach(([x,z,h],k)=>{
+    const col=[0xffd93b,0xff8fc7,0x9dff8f][k%3]; let s;
+    if(d.kind==='ice') s=box(0.8,0.8,0.8,0xaeeaff,x,h+1.0,z,{emissive:0x7fd4ff,emissiveIntensity:0.6});
+    else if(d.kind==='heat'){ s=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,0.9,16),new THREE.MeshLambertMaterial({color:0xff9a3c,emissive:0xff6a00,emissiveIntensity:0.7})); s.position.set(x,h+1.0,z); }
+    else s=starMesh(col,x,h+1.1,z);
+    s.material.fog=false; scene3.add(s);
+    lx.triggers.push({mesh:s,beam:addBeam(x,h+1.1,z),x,z,r:1.3,type:'gstar',zone:d.zones?k:undefined}); });
+  if(d.friend){ const [fx,fz,fh]=d.friend; const f=makeAlien(0x5ee0c8); f.scale.setScalar(2.2); f.position.set(fx,fh,fz); scene3.add(f); lx.friendMesh=f;
+    lx.triggers.push({mesh:f,beam:addBeam(fx,fh+3,fz),x:fx,z:fz,r:2.4,type:'friend'}); }
   (d.trash||[]).forEach(([x,z,c],k)=>{ const m=box(0.5,0.5,0.5,BINC[c],x,0.3,z,{emissive:BINC[c],emissiveIntensity:0.35}); scene3.add(m); lx.triggers.push({mesh:m,x,z,r:0.9,type:'trash',id:k,c,active:true}); });
   (d.bins||[]).forEach(([x,z,c])=>{ const b=box(1.4,1.4,1.4,BINC[c],x,0.7,z); scene3.add(b); lx.triggers.push({mesh:b,x,z,r:1.6,type:'gbin',c}); });
   Object.assign(player,{x:d.spawn[0],z:d.spawn[1],y:0,vy:0,vx:0,vz:0,yaw:Math.PI,pitch:0});
-  SFX.levelup(); showBanner(d.intro); updateHud();
+  SFX.levelup(); updateHud();
+  showStory('Level '+(i+3)+': '+d.name,d.story,"LET'S GO ➜");
 }
 
 /* ================================================================
@@ -582,6 +683,7 @@ function goToMoonBase(){
   SFX.levelup();
   showBanner('🌕 Welcome to Moon Base! Gravity is much lower here.');
   updateHud();
+  showStory('Level 2: Moon Base','🌕 You blast off to Moon Base! Gravity is low here, so grab the jetpack in the middle and fly. Somewhere in the ditch, a little rover needs a friend. Find the 3 stars!',"LET'S GO ➜");
 }
 
 function resetGame(fromVictory){
@@ -591,7 +693,7 @@ function resetGame(fromVictory){
     scene:'green', gravity:9.8, jetpackFuel:0, hasJetpack:false, jetpackPower:1.0,
     fuelDrain:15, carryingTrash:null, roverHelping:false, roverChosen:false,
     starsCollected:0, star1Done:false, star2Done:false, star3Done:false,
-    scalePadDone:false, flying:false, victoryShown:false, level:-1, lvlDone:false, sorted:0,
+    scalePadDone:false, flying:false, victoryShown:false, level:-1, lvlDone:false, sorted:0, recycled:0, heat:0, friendMet:false,
   });
   world.remove(scene2); world.remove(scene1); world.remove(scene3); scene3.clear(); world.background=null; world.fog=null; curDef=null; carryMesh=null; carryC=null;
   scene1.clear(); scene2.clear();
@@ -617,7 +719,19 @@ function loop(){
   requestAnimationFrame(loop);
 }
 
+const skipBtn=document.getElementById('skipBtn');
+function refreshSkip(){
+  const last=state.scene==='x'&&state.level>=LEVELS.length-1;
+  const ready=(state.scene==='moon'&&state.victoryShown)||(state.scene==='x'&&state.lvlDone);
+  const txt=ready?'NEXT LEVEL ➜':'SKIP LEVEL ⏭';
+  if(skipBtn.textContent!==txt) skipBtn.textContent=txt;
+  skipBtn.classList.toggle('ready',ready);
+  skipBtn.style.visibility=last?'hidden':'visible';
+}
+skipBtn.addEventListener('click',()=>{ if(modalOpen) return;
+  if(state.scene==='green') goToMoonBase(); else if(state.scene==='moon') loadExtra(0); else if(state.level<LEVELS.length-1) loadExtra(state.level+1); });
 function update(dt){
+  refreshSkip();
   updateFireworks(dt);
 
   // rotate collectibles
@@ -632,7 +746,7 @@ function update(dt){
     const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
     const rx = -Math.sin(player.yaw+Math.PI/2), rz = -Math.cos(player.yaw+Math.PI/2); // screen-right (fixes inverted strafe)
     const tx = (-input.moveY*fx + input.moveX*rx) * speed, tz = (-input.moveY*fz + input.moveX*rz) * speed;
-    const k = Math.min(1, dt*((curDef&&state.scene==='x'&&curDef.grip)||60));   // low grip = slippery ice
+    const k = Math.min(1, dt*gripNow());   // low grip = slippery ice
     player.vx += (tx-player.vx)*k; player.vz += (tz-player.vz)*k;
     const ox=player.x, oz=player.z;
     player.x += player.vx*dt; player.z += player.vz*dt;
@@ -669,14 +783,39 @@ function update(dt){
     }
 
     checkTriggers();
+    if(state.scene==='x' && performance.now()>jetHintAt){
+      const t=lx.triggers.find(t=>t.type==='gstar'&&!t.done&&dist2D(player,t)<5&&t.mesh.position.y-player.y>1.8);
+      if(t){ jetHintAt=performance.now()+15000; showBanner('The star is up high! Hold FLY to jet up to it! 🚀'); } }
+    if(state.scene==='x' && curDef && curDef.kind==='ice'){
+      if(inHazard()&&player.grounded) state.heat=Math.min(100,state.heat+curDef.heatRate*dt); else state.heat=Math.max(0,state.heat-30*dt);
+      if(state.heat>60&&performance.now()>heatMsgAt){ heatMsgAt=performance.now()+4000; showBanner('Ouch, it is hot! Hop out or fly over it! 🔥',false); }
+      if(state.heat>=100){ state.heat=0; Object.assign(player,{x:curDef.spawn[0],z:curDef.spawn[1],y:0,vy:0,vx:0,vz:0}); SFX.wrong(); showBanner('Too hot! Back to a cool spot. Use your jetpack to fly over the hot ground! 🧊',false); }
+      document.getElementById('heatFill').style.width=state.heat+'%';
+    }
   }
 
   // camera
-  camera.position.set(player.x, player.y+player.eyeHeight, player.z);
-  const lookX = player.x + Math.sin(player.yaw)*Math.cos(player.pitch);
-  const lookY = player.y+player.eyeHeight + Math.sin(player.pitch);
-  const lookZ = player.z + Math.cos(player.yaw)*Math.cos(player.pitch);
-  camera.lookAt(lookX,lookY,lookZ);
+  updateAvatar(dt);
+  if(view3p){   // third person: orbit behind the astronaut
+    const cp=Math.cos(player.pitch), sp=Math.sin(player.pitch), dist=3.6, ty=player.y+1.4;
+    camera.position.set(player.x-Math.sin(player.yaw)*cp*dist, Math.max(0.4,ty-sp*dist+0.5), player.z-Math.cos(player.yaw)*cp*dist);
+    camera.lookAt(player.x,ty,player.z);
+  } else {
+    camera.position.set(player.x, player.y+player.eyeHeight, player.z);
+    const lookX = player.x + Math.sin(player.yaw)*Math.cos(player.pitch);
+    const lookY = player.y+player.eyeHeight + Math.sin(player.pitch);
+    const lookZ = player.z + Math.cos(player.yaw)*Math.cos(player.pitch);
+    camera.lookAt(lookX,lookY,lookZ);
+  }
+
+  // little aliens: wait politely, then hop onto their patch once it has been fixed
+  if(state.scene==='x'){ const tt=performance.now()/1000;
+    lx.aliens.forEach(a=>{ const m=a.m, z=a.zone;
+      if(z.fixed){ const dx=z.x-m.position.x, dz=z.z-m.position.z, dd=Math.hypot(dx,dz);
+        if(dd>1.6){ m.position.x+=dx/dd*Math.min(dd,2.2*dt); m.position.z+=dz/dd*Math.min(dd,2.2*dt); }
+        m.position.y=Math.abs(Math.sin(tt*6+a.n))*0.35; m.rotation.y=Math.atan2(dx,dz); }
+      else { m.position.y=Math.abs(Math.sin(tt*2+a.n))*0.06; m.rotation.y=Math.atan2(player.x-m.position.x,player.z-m.position.z); } });
+    if(lx.friendMesh) lx.friendMesh.rotation.y=Math.atan2(player.x-lx.friendMesh.position.x,player.z-lx.friendMesh.position.z); }
 
   // rover follow
   if(l2.roverGroup && state.roverHelping){
@@ -700,7 +839,11 @@ const compassEl = document.getElementById('compass');
 const compassArrow = document.getElementById('compassArrow');
 function currentObjective(){
   if(state.scene==='green') return state.scalePadDone ? {x:3,z:3} : {x:0,z:-3};   // Level 1: yellow pad, then the gold coin
-  if(state.scene==='x'){ const t=lx.triggers.find(t=>t.type==='gstar'&&!t.done); return t?{x:t.x,z:t.z}:null; }
+  if(state.scene==='x'){ const T=lx.triggers; let t=T.find(t=>t.type==='friend'&&!state.friendMet); if(t) return t;
+    if(curDef.trash && state.sorted<curDef.trash.length){
+      if(state.carryingTrash!==null){ t=T.find(t=>t.type==='gbin'&&t.c===carryC); if(t) return t; }
+      else { t=T.filter(t=>t.type==='trash'&&t.active).sort((a,b)=>dist2D(player,a)-dist2D(player,b))[0]; if(t) return t; } }
+    t=T.find(t=>t.type==='gstar'&&!t.done); return t?{x:t.x,z:t.z}:null; }
   if(state.scene!=='moon') return null;
   if(!state.hasJetpack) return {x:0,z:0};
   if(!state.star1Done) return {x:l2.star1.position.x, z:l2.star1.position.z};
@@ -708,18 +851,20 @@ function currentObjective(){
   if(!state.star3Done) return {x:l2.star3.position.x, z:l2.star3.position.z};
   return null;
 }
+const compassDist=document.getElementById('compassDist');
 function updateCompass(){
   const obj = currentObjective();
-  if(!obj){ compassEl.style.display='none'; return; }
+  if(!obj){ compassEl.style.display='none'; compassDist.textContent=''; return; }
   compassEl.style.display='flex';
   const dx = obj.x-player.x, dz = obj.z-player.z;
   const angleToTarget = Math.atan2(dx,dz);
   const rel = angleToTarget - player.yaw;
   compassArrow.style.transform = `rotate(${-rel}rad)`;
+  compassDist.textContent = Math.round(Math.hypot(dx,dz))+' m';
 }
 
 /* ---------- Trigger / trash-carry visuals ---------- */
-let carryMesh = null, carryC = null;
+let carryMesh = null, carryC = null, jetHintAt = 0, heatMsgAt = 0;
 function checkTriggers(){
   const levelData = lvl();
   let nearTrash = null;
@@ -784,7 +929,11 @@ function checkTriggers(){
         break;
       case 'gstar':
         if(!t.done && !modalOpen && !t.locked){ t.locked=true;
-          askQuiz('⭐ Star Quiz', pick(QUIZ), ()=>{ t.done=true; scene3.remove(t.mesh); state.starsCollected++; SFX.sparkle(); showBanner('Star collected! ⭐ '+state.starsCollected+'/3'); updateHud(); checkLevelDone(); }); }
+          askQuiz('⭐ Star Quiz', pick(QUIZ), ()=>{ t.done=true; scene3.remove(t.mesh); scene3.remove(t.beam); state.starsCollected++; SFX.sparkle(); if(t.zone!==undefined) fixZone(t.zone); else showBanner('Star collected! ⭐ '+state.starsCollected+'/'+(curDef.need!==undefined?curDef.need:curDef.stars.length)); updateHud(); checkLevelDone(); }); }
+        break;
+      case 'friend':
+        if(!state.friendMet && !modalOpen && !t.locked){ t.locked=true;
+          showStory('👽 A Space Friend!','"Hello, Cadet! I will help you get home, but only if you solve the problems on Saturn, Venus, Uranus, Neptune and Mercury. Do you agree?"','I HAPPILY AGREE! 🤝',()=>{ state.friendMet=true; SFX.sparkle(); checkLevelDone(); }); }
         break;
       case 'gbin':
         if(state.carryingTrash!==null){
@@ -796,7 +945,7 @@ function checkTriggers(){
         if(state.carryingTrash!==null){
           state.carryingTrash = null;
           if(carryMesh){ scene2.remove(carryMesh); carryMesh=null; }
-          state.jetpackFuel = Math.min(100, state.jetpackFuel+30);
+          state.jetpackFuel = Math.min(100, state.jetpackFuel+30); state.recycled++;
           SFX.recycle();
           showBanner('Recycled! +30 fuel. Thanks for keeping the Moon clean! ♻️');
         }
@@ -818,7 +967,7 @@ function checkTriggers(){
     showBanner('Picked up space trash — find the Recycle Bin!');
   }
   if(carryMesh){
-    carryMesh.position.set(player.x + Math.sin(player.yaw)*0.6, player.y+1.3, player.z + Math.cos(player.yaw)*0.6);
+    if(view3p) carryMesh.position.set(player.x, player.y+2.2, player.z); else carryMesh.position.set(player.x + Math.sin(player.yaw)*0.6, player.y+1.3, player.z + Math.cos(player.yaw)*0.6);
     carryMesh.rotation.y += 0.05;
   }
 }
@@ -826,13 +975,31 @@ function checkTriggers(){
 /* ================================================================
    Boot
    ================================================================ */
+let started=false, startLevel=0;
+buildAvatar();
+const viewPickEl=document.getElementById('viewPick'), skinPickEl=document.getElementById('skinPick');
+SKINS.forEach((s,i)=>{ const b=document.createElement('button'); b.className='skinChip'+(i===skinIdx?' on':'');
+  b.innerHTML='<span class="sw" style="background:linear-gradient(135deg,#'+s.suit.toString(16).padStart(6,'0')+' 55%,#'+s.visor.toString(16).padStart(6,'0')+' 55%);border-color:#'+s.accent.toString(16).padStart(6,'0')+'"></span>'+s.name;
+  b.onclick=()=>setSkin(i); skinPickEl.appendChild(b); });
+[...viewPickEl.children].forEach(b=>b.onclick=()=>{ const v=b.dataset.v==='3'; view3p=v; saveView(); syncViewPick(); });
+function syncViewPick(){ [...viewPickEl.children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='3')===view3p)); skinPickEl.style.display=view3p?'flex':'none'; }
+syncViewPick();
+document.getElementById('viewBtn').addEventListener('click',()=>setView(!view3p));
+document.getElementById('skinBtn').addEventListener('click',()=>setSkin(skinIdx+1));
+const lvlPickEl=document.getElementById('lvlPick');
+['1 Green Island','2 Moon Base',...LEVELS.map((l,i)=>(i+3)+' '+l.name)].forEach((n,i)=>{
+  const b=document.createElement('button'); b.className='lvlBtn'+(i===0?' on':''); b.textContent=n;
+  b.onclick=()=>{ startLevel=i+1; [...lvlPickEl.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); };
+  lvlPickEl.appendChild(b); });
 document.getElementById('startBtn').addEventListener('click', async ()=>{
   document.getElementById('startScreen').style.display='none';
   try{ await document.documentElement.requestFullscreen?.(); }catch(e){}
   try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
   // Testing shortcut: open the game with ?level=2 (Moon) up to ?level=6 (Space Station) to jump straight there.
-  const lv = parseInt(new URLSearchParams(location.search).get('level'),10);
+  const lv = startLevel>1 ? startLevel : parseInt(new URLSearchParams(location.search).get('level'),10);
+  skipBtn.style.display='block'; started=true; document.getElementById('viewBtn').style.display='block'; setView(view3p);
   if(lv===2) goToMoonBase(); else if(lv>=3 && lv<=2+LEVELS.length) loadExtra(lv-3);
+  else showStory('⚡ GLITCH!','On a Saturday morning you were playing your favourite game, Cosmic Cadet. As you opened it... ZAP! A glitch sucked you right INTO the game! 😱 Don\'t panic! If you play the whole game and win, you can get back out. Let\'s go, Cadet!',"LET'S GO ➜");
 });
 
 buildGreenIsland();

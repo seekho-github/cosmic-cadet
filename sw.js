@@ -1,4 +1,4 @@
-const CACHE = 'cosmic-cadet-v3';
+const CACHE = 'cosmic-cadet-v4';
 const ASSETS = ['./index.html','./game.js','./levels.js','./manifest.json','./icon.svg'];
 
 self.addEventListener('install', e=>{
