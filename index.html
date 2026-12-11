@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Cosmic Cadet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Bangers&family=Pacifico&family=Orbitron:wght@600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1b1464">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -134,7 +136,17 @@
   #startScreen .vBtn,#startScreen .skinChip{margin:0;padding:6px 12px;font-size:13px;border-width:3px;border-radius:12px;background:rgba(255,255,255,.15);box-shadow:none;display:flex;align-items:center;gap:6px;}
   #startScreen .vBtn.on,#startScreen .skinChip.on{background:var(--gold);color:var(--royal);border-color:var(--gold);}
   .skinChip .sw{width:18px;height:18px;border-radius:50%;border:3px solid #fff;display:inline-block;}
-  @media (max-height:520px){ .sideBtn{padding:4px 8px;font-size:11px;} #viewBtn{top:92px !important;} #skinBtn{top:122px !important;} #heatBadge{top:70px !important;} }
+  @media (max-height:520px){ .sideBtn{padding:4px 8px;font-size:11px;} #viewBtn{top:92px !important;} #skinBtn{top:122px !important;} #heatBadge{top:70px !important;} #nameBtn{top:152px !important;} #nameInput{padding:6px 10px;font-size:17px;} #startScreen .fontChip{padding:4px 8px;font-size:14px;} }
+
+  /* ---------- player name tag ---------- */
+  #namePick{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:10px;width:100%;max-width:520px;}
+  #nameInput,#nameInput2{width:100%;max-width:300px;padding:10px 12px;border-radius:14px;border:3px solid var(--gold);font-size:20px;text-align:center;font-weight:800;color:var(--royal);background:var(--cream);margin:0;}
+  #fontPick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:520px;}
+  #startScreen .fontChip,.card .fontChip{margin:0;padding:6px 12px;font-size:16px;border-width:3px;border-radius:12px;background:rgba(255,255,255,.15);color:#fff;box-shadow:none;width:auto;display:inline-block;}
+  .card .fontChip{color:var(--royal);background:#fff;}
+  #startScreen .fontChip.on,.card .fontChip.on{background:var(--gold);color:var(--royal);border-color:var(--royal);}
+  #startScreen .fontChip.on{border-color:var(--gold);}
+  #nameBadge{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(27,20,100,.78);color:#fff;border:3px solid var(--cream);border-radius:16px;padding:4px 14px;font-size:20px;display:none;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -148,6 +160,7 @@
   <div id="lvlPick"></div>
   <div id="viewPick"><button class="vBtn" data-v="1">👁 First person</button><button class="vBtn" data-v="3">🧑‍🚀 Third person</button></div>
   <div id="skinPick"></div>
+  <div id="namePick"><input id="nameInput" type="text" maxlength="14" placeholder="Your cadet name" autocomplete="off" autocapitalize="words" spellcheck="false"><div id="fontPick"></div></div>
   <button id="startBtn">START MISSION</button>
 </div>
 
@@ -158,6 +171,7 @@
   <div id="compass"><span id="compassArrow">⬆️</span></div>
   <div id="compassDist"></div>
   <div id="banner"></div>
+  <div id="nameBadge"></div>
 </div>
 
 <div id="joyZone"><div id="joyBase"><div id="joyStick"></div></div></div>
@@ -200,6 +214,8 @@
 <button id="skipBtn" style="display:none">SKIP LEVEL ⏭</button>
 <button id="viewBtn" class="sideBtn" style="display:none;top:112px">🧑‍🚀 THIRD PERSON</button>
 <button id="skinBtn" class="sideBtn" style="display:none;top:152px">🎨 SKIN</button>
+<button id="nameBtn" class="sideBtn" style="display:none;top:192px">🏷 NAME</button>
+<div class="modal" id="nameModal"><div class="card"><h2>🏷 Your Cadet Name</h2><input id="nameInput2" type="text" maxlength="14" placeholder="Your cadet name" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-bottom:8px"><div id="fontPick2" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div><button id="nameDone">DONE</button></div></div>
 <div class="modal" id="storyModal"><div class="card"><h2 id="storyTitle"></h2><p id="storyText"></p><button id="storyBtn">LET'S GO ➜</button></div></div>
 <script src="levels.js"></script>
 <script src="game.js"></script>

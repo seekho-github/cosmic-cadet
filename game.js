@@ -78,7 +78,7 @@ function buildAvatar(){
   const flame=add(new THREE.ConeGeometry(0.16,0.6,10),new THREE.MeshBasicMaterial({color:0xffa31a}),0,0.5,-0.36); flame.rotation.x=Math.PI; flame.visible=false;
   const limb=(w,h,x,y)=>{ const p=new THREE.Group(); const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),M(s.suit)); m.position.y=-h/2; p.add(m); p.position.set(x,y,0); g.add(p); return p; };
   g.userData={flame,armL:limb(0.22,0.7,-0.46,1.4),armR:limb(0.22,0.7,0.46,1.4),legL:limb(0.28,0.72,-0.18,0.72),legR:limb(0.28,0.72,0.18,0.72)};
-  g.scale.setScalar(0.8); g.visible=view3p; world.add(g); avatar=g;
+  g.scale.setScalar(0.8); g.visible=view3p; world.add(g); avatar=g; nameSprite=null; makeNameSprite();
 }
 function updateAvatar(dt){
   if(!avatar) return; avatar.visible=view3p; if(!view3p) return;
@@ -93,9 +93,49 @@ function updateAvatar(dt){
   u.flame.visible=fl; if(fl) u.flame.scale.y=0.8+Math.random()*0.5;
 }
 function setView(v3){ view3p=v3; saveView(); document.getElementById('skinBtn').style.display=(v3&&started)?'block':'none';
-  document.getElementById('viewBtn').textContent=v3?'👁 FIRST PERSON':'🧑‍🚀 THIRD PERSON'; if(avatar) avatar.visible=v3; }
+  document.getElementById('viewBtn').textContent=v3?'👁 FIRST PERSON':'🧑‍🚀 THIRD PERSON'; if(avatar) avatar.visible=v3; refreshName(); }
 function setSkin(i){ skinIdx=((i%SKINS.length)+SKINS.length)%SKINS.length; saveView(); buildAvatar();
   [...document.querySelectorAll('.skinChip')].forEach((c,k)=>c.classList.toggle('on',k===skinIdx)); }
+
+/* ---------- Player name tag (floats over the astronaut's head) ---------- */
+const FONTS=[
+  {name:'Friendly', css:'"Fredoka","Trebuchet MS",sans-serif', w:'700'},
+  {name:'Comic',    css:'"Bangers","Impact",sans-serif', w:'400'},
+  {name:'Fancy',    css:'"Pacifico","Brush Script MT",cursive', w:'400'},
+  {name:'Space',    css:'"Orbitron","Courier New",monospace', w:'800'},
+  {name:'Retro',    css:'"Press Start 2P","Courier New",monospace', w:'400'},
+  {name:'Storybook',css:'Georgia,"Times New Roman",serif', w:'700'}];
+let playerName='', fontIdx=0, nameSprite=null;
+try{ playerName=cleanName(localStorage.getItem('cc_name')||''); fontIdx=Math.min(FONTS.length-1,+localStorage.getItem('cc_font')||0); }catch(e){}
+function cleanName(s){ return String(s).replace(/[<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,14); }
+function saveName(){ try{ localStorage.setItem('cc_name',playerName); localStorage.setItem('cc_font',fontIdx); }catch(e){} }
+function makeNameSprite(){
+  if(nameSprite){ if(nameSprite.parent) nameSprite.parent.remove(nameSprite); nameSprite.material.map.dispose(); nameSprite.material.dispose(); nameSprite=null; }
+  if(!playerName||!avatar) return;
+  const f=FONTS[fontIdx], px=72, c=document.createElement('canvas'), x=c.getContext('2d');
+  x.font=f.w+' '+px+'px '+f.css; const tw=Math.ceil(x.measureText(playerName).width);
+  c.width=Math.max(160,tw+70); c.height=px+56;
+  x.font=f.w+' '+px+'px '+f.css; x.textAlign='center'; x.textBaseline='middle';
+  const r=c.height/2-4; x.beginPath(); x.moveTo(4+r,4); x.arcTo(c.width-4,4,c.width-4,c.height-4,r); x.arcTo(c.width-4,c.height-4,4,c.height-4,r); x.arcTo(4,c.height-4,4,4,r); x.arcTo(4,4,c.width-4,4,r); x.closePath();
+  x.fillStyle='rgba(27,20,100,0.82)'; x.fill(); x.lineWidth=6; x.strokeStyle='#fff6e9'; x.stroke();
+  x.lineWidth=8; x.strokeStyle='#1b1464'; x.strokeText(playerName,c.width/2,c.height/2+4); x.fillStyle='#ffc93c'; x.fillText(playerName,c.width/2,c.height/2+4);
+  const tex=new THREE.CanvasTexture(c); if(THREE.SRGBColorSpace) tex.colorSpace=THREE.SRGBColorSpace;
+  nameSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,fog:false}));
+  nameSprite.renderOrder=999; const hgt=0.62; nameSprite.scale.set(hgt*c.width/c.height,hgt,1); nameSprite.position.set(0,2.65,0);
+  avatar.add(nameSprite);
+}
+function refreshName(){
+  const f=FONTS[fontIdx];
+  const badge=document.getElementById('nameBadge');
+  badge.textContent=playerName; badge.style.fontFamily=f.css; badge.style.fontWeight=f.w;
+  badge.style.display=(playerName&&!view3p&&started)?'block':'none';
+  makeNameSprite();
+  // web fonts may still be downloading: redraw once the chosen font is ready (falls back to the stack if offline)
+  try{ document.fonts.load(f.w+' 40px '+f.css.split(',')[0], playerName||'A').then(()=>{ if(FONTS[fontIdx]===f) makeNameSprite(); }).catch(()=>{}); }catch(e){}
+}
+function setName(n){ playerName=cleanName(n); saveName(); refreshName(); document.querySelectorAll('#nameInput,#nameInput2').forEach(i=>{ if(document.activeElement!==i) i.value=playerName; }); }
+function setFont(i){ fontIdx=((i%FONTS.length)+FONTS.length)%FONTS.length; saveName(); refreshName();
+  document.querySelectorAll('.fontChip').forEach(c=>c.classList.toggle('on',+c.dataset.f===fontIdx)); }
 
 /* ---------- Helpers ---------- */
 function box(w,h,d,color,x,y,z,opts={}){
@@ -984,6 +1024,15 @@ SKINS.forEach((s,i)=>{ const b=document.createElement('button'); b.className='sk
 [...viewPickEl.children].forEach(b=>b.onclick=()=>{ const v=b.dataset.v==='3'; view3p=v; saveView(); syncViewPick(); });
 function syncViewPick(){ [...viewPickEl.children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='3')===view3p)); skinPickEl.style.display=view3p?'flex':'none'; }
 syncViewPick();
+
+// name + font pickers (start screen and in-game NAME button)
+[['fontPick'],['fontPick2']].forEach(([id])=>{ const box=document.getElementById(id);
+  FONTS.forEach((f,i)=>{ const b=document.createElement('button'); b.className='fontChip'+(i===fontIdx?' on':''); b.dataset.f=i; b.textContent=f.name; b.style.fontFamily=f.css; b.style.fontWeight=f.w; b.onclick=()=>setFont(i); box.appendChild(b); }); });
+['nameInput','nameInput2'].forEach(id=>{ const el=document.getElementById(id); el.value=playerName; el.addEventListener('input',()=>setName(el.value)); });
+const nameModal=document.getElementById('nameModal');
+document.getElementById('nameBtn').addEventListener('click',()=>{ document.getElementById('nameInput2').value=playerName; openModal(nameModal); });
+document.getElementById('nameDone').addEventListener('click',()=>closeModal(nameModal));
+refreshName();
 document.getElementById('viewBtn').addEventListener('click',()=>setView(!view3p));
 document.getElementById('skinBtn').addEventListener('click',()=>setSkin(skinIdx+1));
 const lvlPickEl=document.getElementById('lvlPick');
@@ -997,7 +1046,7 @@ document.getElementById('startBtn').addEventListener('click', async ()=>{
   try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
   // Testing shortcut: open the game with ?level=2 (Moon) up to ?level=6 (Space Station) to jump straight there.
   const lv = startLevel>1 ? startLevel : parseInt(new URLSearchParams(location.search).get('level'),10);
-  skipBtn.style.display='block'; started=true; document.getElementById('viewBtn').style.display='block'; setView(view3p);
+  skipBtn.style.display='block'; started=true; document.getElementById('viewBtn').style.display='block'; document.getElementById('nameBtn').style.display='block'; setView(view3p);
   if(lv===2) goToMoonBase(); else if(lv>=3 && lv<=2+LEVELS.length) loadExtra(lv-3);
   else showStory('⚡ GLITCH!','On a Saturday morning you were playing your favourite game, Cosmic Cadet. As you opened it... ZAP! A glitch sucked you right INTO the game! 😱 Don\'t panic! If you play the whole game and win, you can get back out. Let\'s go, Cadet!',"LET'S GO ➜");
 });
