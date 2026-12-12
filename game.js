@@ -129,8 +129,15 @@ function createNameSprite(text,fi){
 function disposeSprite(s){ if(!s) return; if(s.parent) s.parent.remove(s); s.material.map.dispose(); s.material.dispose(); }
 function fontReady(fi,cb){ const f=FONTS[fi]||FONTS[0]; try{ document.fonts.load(f.w+' 40px '+f.css.split(',')[0],'Aa').then(cb).catch(()=>{}); }catch(e){} }
 // Basic kid-safety filter for names shown to other players. It is a short list, so extend it for your audience.
-const BAD_WORDS=['fuck','shit','bitch','cunt','dick','penis','vagina','slut','whore','porn','nazi','rape','nigg','fagg'];
-function nameOK(s){ const t=String(s).toLowerCase().replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/[^a-z]/g,''); return !BAD_WORDS.some(w=>t.includes(w)); }
+const BAD_WORDS=['fuck','fck','phuck','shit','bitch','cunt','dick','penis','vagina','pussy','slut','whore','porn','nude','boob','nazi','hitler','rape','nigg','fagg','retard','bastard','asshole','arsehole','suicide',
+  // common Hindi/Hinglish
+  'chutiya','chutia','madarchod','behenchod','bhenchod','bhosd','gaandu','harami','kutta','kamina'];
+function nameOK(s){
+  const t=String(s).toLowerCase().replace(/[@]/g,'a').replace(/[$]/g,'s').replace(/0/g,'o').replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t').replace(/[^a-z]/g,'');
+  const u=t.replace(/(.)\1+/g,'$1');                    // "fuuuck" -> "fuck"
+  return !BAD_WORDS.some(w=>t.includes(w)||u.includes(w.replace(/(.)\1+/g,'$1')));
+}
+if(playerName&&!nameOK(playerName)) playerName='';     // ignore a saved name that fails the filter
 function makeNameSprite(){
   disposeSprite(nameSprite); nameSprite=null;
   if(!playerName||!avatar) return;
@@ -145,7 +152,11 @@ function refreshName(){
   // web fonts may still be downloading: redraw once the chosen font is ready (falls back to the stack if offline)
   try{ document.fonts.load(f.w+' 40px '+f.css.split(',')[0], playerName||'A').then(()=>{ if(FONTS[fontIdx]===f) makeNameSprite(); }).catch(()=>{}); }catch(e){}
 }
-function setName(n){ playerName=cleanName(n); saveName(); refreshName(); document.querySelectorAll('#nameInput,#nameInput2').forEach(i=>{ if(document.activeElement!==i) i.value=playerName; }); }
+function setName(n){
+  let c=cleanName(n); const bad=!!c&&!nameOK(c); if(bad) c='';         // blocked names are never shown or sent
+  playerName=c; saveName(); refreshName();
+  document.querySelectorAll('.nameWarn').forEach(w=>{ w.textContent=bad?'Please pick a different name 🙂':''; });
+  document.querySelectorAll('#nameInput,#nameInput2').forEach(i=>{ if(document.activeElement!==i) i.value=playerName; }); }
 function setFont(i){ fontIdx=((i%FONTS.length)+FONTS.length)%FONTS.length; saveName(); refreshName();
   document.querySelectorAll('.fontChip').forEach(c=>c.classList.toggle('on',+c.dataset.f===fontIdx)); }
 
