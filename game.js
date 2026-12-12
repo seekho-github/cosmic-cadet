@@ -66,9 +66,8 @@ const SKINS=[
 let view3p=false, skinIdx=0, avatar=null, avatarFace=Math.PI, walkPhase=0;
 try{ view3p=localStorage.getItem('cc_view')==='3'; skinIdx=Math.min(SKINS.length-1,+localStorage.getItem('cc_skin')||0); }catch(e){}
 function saveView(){ try{ localStorage.setItem('cc_view',view3p?'3':'1'); localStorage.setItem('cc_skin',skinIdx); }catch(e){} }
-function buildAvatar(){
-  if(avatar) world.remove(avatar);
-  const s=SKINS[skinIdx], g=new THREE.Group(), M=c=>new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:0.4});
+function makeAvatarGroup(si){
+  const s=SKINS[si]||SKINS[0], g=new THREE.Group(), M=c=>new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:0.4});
   const add=(geo,mat,x,y,z)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); g.add(m); return m; };
   add(new THREE.BoxGeometry(0.7,0.85,0.45),M(s.suit),0,1.05,0);
   add(new THREE.SphereGeometry(0.4,18,14),M(s.suit),0,1.8,0);
@@ -78,8 +77,13 @@ function buildAvatar(){
   const flame=add(new THREE.ConeGeometry(0.16,0.6,10),new THREE.MeshBasicMaterial({color:0xffa31a}),0,0.5,-0.36); flame.rotation.x=Math.PI; flame.visible=false;
   const limb=(w,h,x,y)=>{ const p=new THREE.Group(); const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),M(s.suit)); m.position.y=-h/2; p.add(m); p.position.set(x,y,0); g.add(p); return p; };
   g.userData={flame,armL:limb(0.22,0.7,-0.46,1.4),armR:limb(0.22,0.7,0.46,1.4),legL:limb(0.28,0.72,-0.18,0.72),legR:limb(0.28,0.72,0.18,0.72)};
-  g.scale.setScalar(0.8); g.visible=view3p; world.add(g); avatar=g; nameSprite=null; makeNameSprite();
+  g.scale.setScalar(0.8); return g;
 }
+function buildAvatar(){
+  if(avatar) world.remove(avatar);
+  const g=makeAvatarGroup(skinIdx); g.visible=view3p; world.add(g); avatar=g; nameSprite=null; makeNameSprite();
+}
+
 function updateAvatar(dt){
   if(!avatar) return; avatar.visible=view3p; if(!view3p) return;
   avatar.position.set(player.x,player.y,player.z);
@@ -109,20 +113,28 @@ let playerName='', fontIdx=0, nameSprite=null;
 try{ playerName=cleanName(localStorage.getItem('cc_name')||''); fontIdx=Math.min(FONTS.length-1,+localStorage.getItem('cc_font')||0); }catch(e){}
 function cleanName(s){ return String(s).replace(/[<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,14); }
 function saveName(){ try{ localStorage.setItem('cc_name',playerName); localStorage.setItem('cc_font',fontIdx); }catch(e){} }
-function makeNameSprite(){
-  if(nameSprite){ if(nameSprite.parent) nameSprite.parent.remove(nameSprite); nameSprite.material.map.dispose(); nameSprite.material.dispose(); nameSprite=null; }
-  if(!playerName||!avatar) return;
-  const f=FONTS[fontIdx], px=72, c=document.createElement('canvas'), x=c.getContext('2d');
-  x.font=f.w+' '+px+'px '+f.css; const tw=Math.ceil(x.measureText(playerName).width);
+function createNameSprite(text,fi){
+  const f=FONTS[fi]||FONTS[0], px=72, c=document.createElement('canvas'), x=c.getContext('2d');
+  x.font=f.w+' '+px+'px '+f.css; const tw=Math.ceil(x.measureText(text).width);
   c.width=Math.max(160,tw+70); c.height=px+56;
   x.font=f.w+' '+px+'px '+f.css; x.textAlign='center'; x.textBaseline='middle';
   const r=c.height/2-4; x.beginPath(); x.moveTo(4+r,4); x.arcTo(c.width-4,4,c.width-4,c.height-4,r); x.arcTo(c.width-4,c.height-4,4,c.height-4,r); x.arcTo(4,c.height-4,4,4,r); x.arcTo(4,4,c.width-4,4,r); x.closePath();
   x.fillStyle='rgba(27,20,100,0.82)'; x.fill(); x.lineWidth=6; x.strokeStyle='#fff6e9'; x.stroke();
-  x.lineWidth=8; x.strokeStyle='#1b1464'; x.strokeText(playerName,c.width/2,c.height/2+4); x.fillStyle='#ffc93c'; x.fillText(playerName,c.width/2,c.height/2+4);
+  x.lineWidth=8; x.strokeStyle='#1b1464'; x.strokeText(text,c.width/2,c.height/2+4); x.fillStyle='#ffc93c'; x.fillText(text,c.width/2,c.height/2+4);
   const tex=new THREE.CanvasTexture(c); if(THREE.SRGBColorSpace) tex.colorSpace=THREE.SRGBColorSpace;
-  nameSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,fog:false}));
-  nameSprite.renderOrder=999; const hgt=0.62; nameSprite.scale.set(hgt*c.width/c.height,hgt,1); nameSprite.position.set(0,2.65,0);
-  avatar.add(nameSprite);
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,fog:false}));
+  spr.renderOrder=999; const hgt=0.62; spr.scale.set(hgt*c.width/c.height,hgt,1); spr.position.set(0,2.65,0);
+  return spr;
+}
+function disposeSprite(s){ if(!s) return; if(s.parent) s.parent.remove(s); s.material.map.dispose(); s.material.dispose(); }
+function fontReady(fi,cb){ const f=FONTS[fi]||FONTS[0]; try{ document.fonts.load(f.w+' 40px '+f.css.split(',')[0],'Aa').then(cb).catch(()=>{}); }catch(e){} }
+// Basic kid-safety filter for names shown to other players. It is a short list, so extend it for your audience.
+const BAD_WORDS=['fuck','shit','bitch','cunt','dick','penis','vagina','slut','whore','porn','nazi','rape','nigg','fagg'];
+function nameOK(s){ const t=String(s).toLowerCase().replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/[^a-z]/g,''); return !BAD_WORDS.some(w=>t.includes(w)); }
+function makeNameSprite(){
+  disposeSprite(nameSprite); nameSprite=null;
+  if(!playerName||!avatar) return;
+  nameSprite=createNameSprite(playerName,fontIdx); avatar.add(nameSprite);
 }
 function refreshName(){
   const f=FONTS[fontIdx];
@@ -182,6 +194,7 @@ const state = {
 };
 
 /* ---------- Touch / mouse input ---------- */
+function levelKey(){ return state.scene==='x'?'x'+state.level:state.scene==='moon'?'m':'g'; }
 const input = { moveX:0, moveY:0, lookDX:0, lookDY:0, jumpHeld:false };
 
 // Joystick
@@ -836,6 +849,7 @@ function update(dt){
 
   // camera
   updateAvatar(dt);
+  if(window.MP) MP.tick(dt);
   if(view3p){   // third person: orbit behind the astronaut
     const cp=Math.cos(player.pitch), sp=Math.sin(player.pitch), dist=3.6, ty=player.y+1.4;
     camera.position.set(player.x-Math.sin(player.yaw)*cp*dist, Math.max(0.4,ty-sp*dist+0.5), player.z-Math.cos(player.yaw)*cp*dist);
@@ -1046,7 +1060,7 @@ document.getElementById('startBtn').addEventListener('click', async ()=>{
   try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
   // Testing shortcut: open the game with ?level=2 (Moon) up to ?level=6 (Space Station) to jump straight there.
   const lv = startLevel>1 ? startLevel : parseInt(new URLSearchParams(location.search).get('level'),10);
-  skipBtn.style.display='block'; started=true; document.getElementById('viewBtn').style.display='block'; document.getElementById('nameBtn').style.display='block'; setView(view3p);
+  skipBtn.style.display='block'; started=true; document.getElementById('viewBtn').style.display='block'; document.getElementById('nameBtn').style.display='block'; setView(view3p); if(window.MP) MP.refreshUI();
   if(lv===2) goToMoonBase(); else if(lv>=3 && lv<=2+LEVELS.length) loadExtra(lv-3);
   else showStory('⚡ GLITCH!','On a Saturday morning you were playing your favourite game, Cosmic Cadet. As you opened it... ZAP! A glitch sucked you right INTO the game! 😱 Don\'t panic! If you play the whole game and win, you can get back out. Let\'s go, Cadet!',"LET'S GO ➜");
 });
@@ -1060,4 +1074,12 @@ loop();
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
+
+/* Small bridge for multiplayer.js (which lives outside this closure). */
+window.CC_API={
+  player, state, input, world, SKINS, FONTS,
+  makeAvatarGroup, createNameSprite, disposeSprite, fontReady, cleanName, nameOK, levelKey, openModal, closeModal,
+  get playerName(){return playerName;}, get fontIdx(){return fontIdx;}, get skinIdx(){return skinIdx;},
+  get view3p(){return view3p;}, get avatarFace(){return avatarFace;}, get started(){return started;}
+};
 })();

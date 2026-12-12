@@ -136,7 +136,7 @@
   #startScreen .vBtn,#startScreen .skinChip{margin:0;padding:6px 12px;font-size:13px;border-width:3px;border-radius:12px;background:rgba(255,255,255,.15);box-shadow:none;display:flex;align-items:center;gap:6px;}
   #startScreen .vBtn.on,#startScreen .skinChip.on{background:var(--gold);color:var(--royal);border-color:var(--gold);}
   .skinChip .sw{width:18px;height:18px;border-radius:50%;border:3px solid #fff;display:inline-block;}
-  @media (max-height:520px){ .sideBtn{padding:4px 8px;font-size:11px;} #viewBtn{top:92px !important;} #skinBtn{top:122px !important;} #heatBadge{top:70px !important;} #nameBtn{top:152px !important;} #nameInput{padding:6px 10px;font-size:17px;} #startScreen .fontChip{padding:4px 8px;font-size:14px;} }
+  @media (max-height:520px){ .sideBtn{padding:4px 8px;font-size:11px;} #viewBtn{top:92px !important;} #skinBtn{top:122px !important;} #heatBadge{top:70px !important;} #nameBtn{top:152px !important;} #mpBtn{top:182px !important;} #nameInput{padding:6px 10px;font-size:17px;} #startScreen .fontChip{padding:4px 8px;font-size:14px;} }
 
   /* ---------- player name tag ---------- */
   #namePick{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:10px;width:100%;max-width:520px;}
@@ -147,6 +147,17 @@
   #startScreen .fontChip.on,.card .fontChip.on{background:var(--gold);color:var(--royal);border-color:var(--royal);}
   #startScreen .fontChip.on{border-color:var(--gold);}
   #nameBadge{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(27,20,100,.78);color:#fff;border:3px solid var(--cream);border-radius:16px;padding:4px 14px;font-size:20px;display:none;white-space:nowrap;}
+
+  /* ---------- friends rooms ---------- */
+  #friendsBox{display:none;flex-direction:column;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border:3px dashed rgba(255,255,255,.45);border-radius:16px;max-width:520px;}
+  #friendsBox .fbTitle{font-weight:800;color:var(--gold);}
+  #fbRow,#fbIn{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;}
+  #startScreen .fbBtn{margin:0;padding:8px 14px;font-size:15px;border-width:3px;border-radius:12px;box-shadow:none;}
+  #fbCode{width:110px;padding:9px 8px;border-radius:12px;border:3px solid var(--gold);font-size:20px;font-weight:800;text-align:center;letter-spacing:3px;color:var(--royal);background:var(--cream);text-transform:uppercase;margin:0;}
+  #fbRoomCode,#mpCode{font-size:26px;font-weight:800;letter-spacing:4px;color:var(--gold);}
+  #mpCode{color:var(--crimson);display:block;margin:4px 0 10px;}
+  #fbStatus{min-height:18px;font-size:13px;color:#ffe9a8;}
+  #mpList{text-align:left;margin:6px auto 12px;max-width:260px;font-weight:700;font-size:16px;}
 </style>
 </head>
 <body>
@@ -161,6 +172,10 @@
   <div id="viewPick"><button class="vBtn" data-v="1">👁 First person</button><button class="vBtn" data-v="3">🧑‍🚀 Third person</button></div>
   <div id="skinPick"></div>
   <div id="namePick"><input id="nameInput" type="text" maxlength="14" placeholder="Your cadet name" autocomplete="off" autocapitalize="words" spellcheck="false"><div id="fontPick"></div></div>
+  <div id="friendsBox"><div class="fbTitle">👫 Play with friends</div>
+    <div id="fbRow"><button class="fbBtn" id="fbCreate">Create room</button><input id="fbCode" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="fbBtn" id="fbJoin">Join</button></div>
+    <div id="fbIn" style="display:none"><span>Room</span><span id="fbRoomCode"></span><span id="fbCount"></span><button class="fbBtn" id="fbLeave">Leave</button></div>
+    <div id="fbStatus"></div></div>
   <button id="startBtn">START MISSION</button>
 </div>
 
@@ -215,9 +230,13 @@
 <button id="viewBtn" class="sideBtn" style="display:none;top:112px">🧑‍🚀 THIRD PERSON</button>
 <button id="skinBtn" class="sideBtn" style="display:none;top:152px">🎨 SKIN</button>
 <button id="nameBtn" class="sideBtn" style="display:none;top:192px">🏷 NAME</button>
+<button id="mpBtn" class="sideBtn" style="display:none;top:232px">👫</button>
+<div class="modal" id="mpModal"><div class="card"><h2>👫 Friends Room</h2><div>Share this code with a friend:</div><span id="mpCode"></span><div id="mpList"></div><button id="mpClose">KEEP PLAYING</button><button id="mpLeave" style="background:#888">LEAVE ROOM</button></div></div>
 <div class="modal" id="nameModal"><div class="card"><h2>🏷 Your Cadet Name</h2><input id="nameInput2" type="text" maxlength="14" placeholder="Your cadet name" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-bottom:8px"><div id="fontPick2" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div><button id="nameDone">DONE</button></div></div>
 <div class="modal" id="storyModal"><div class="card"><h2 id="storyTitle"></h2><p id="storyText"></p><button id="storyBtn">LET'S GO ➜</button></div></div>
 <script src="levels.js"></script>
+<script src="firebase-config.js"></script>
 <script src="game.js"></script>
+<script src="multiplayer.js"></script>
 </body>
 </html>

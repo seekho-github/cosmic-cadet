@@ -1,5 +1,5 @@
-const CACHE = 'cosmic-cadet-v4';
-const ASSETS = ['./index.html','./game.js','./levels.js','./manifest.json','./icon.svg'];
+const CACHE = 'cosmic-cadet-v5';
+const ASSETS = ['./index.html','./game.js','./levels.js','./multiplayer.js','./firebase-config.js','./manifest.json','./icon.svg'];
 
 self.addEventListener('install', e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
@@ -16,6 +16,7 @@ self.addEventListener('activate', e=>{
 // Falls back to the cached copy only if the network request fails (offline).
 self.addEventListener('fetch', e=>{
   if(e.request.method!=='GET') return;
+  if(/firebaseio\.com|identitytoolkit|securetoken/.test(e.request.url)) return; // never cache live multiplayer traffic
   e.respondWith(
     fetch(e.request).then(res=>{
       caches.open(CACHE).then(c=>c.put(e.request, res.clone()));

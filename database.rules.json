@@ -1,0 +1,26 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && $room.matches(/^[A-HJ-NP-Z2-9]{5}$/)",
+          ".validate": "newData.hasChildren(['n','f','s','l','x','y','z','r','t'])",
+          "n": { ".validate": "newData.isString() && newData.val().length <= 14" },
+          "f": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9" },
+          "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9" },
+          "l": { ".validate": "newData.isString() && newData.val().length <= 8" },
+          "x": { ".validate": "newData.isNumber() && newData.val() >= -300 && newData.val() <= 300" },
+          "y": { ".validate": "newData.isNumber() && newData.val() >= -60 && newData.val() <= 300" },
+          "z": { ".validate": "newData.isNumber() && newData.val() >= -300 && newData.val() <= 300" },
+          "r": { ".validate": "newData.isNumber()" },
+          "j": { ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)" },
+          "t": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}
